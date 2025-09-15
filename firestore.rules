@@ -1,0 +1,62 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // REGLAS TEMPORALES PARA DIAGNÓSTICO - MUY PERMISIVAS
+    // TODO: Revertir a reglas más restrictivas después de resolver problemas de conectividad
+    
+    // Permitir todas las operaciones temporalmente
+    match /{document=**} {
+      allow read, write: if true;
+    }
+    
+    // Reglas específicas para usuarios (mantenidas por compatibilidad)
+    match /users/{userId} {
+      allow read, write: if true;
+      
+      // Subcollecciones de usuarios
+      match /progressEntries/{progressId} {
+        allow read, write: if true;
+      }
+      
+      match /classBookings/{bookingId} {
+        allow read, write: if true;
+      }
+    }
+    
+    // Colecciones públicas para todos los usuarios autenticados
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    
+    match /routes/{routeId} {
+      allow read: if true;
+      allow write: if true;
+    }
+    
+    // Colecciones administrativas
+    match /coaches/{coachId} {
+      allow read, write: if true;
+    }
+    
+    match /orders/{orderId} {
+      allow read, write: if true;
+    }
+    
+    // Colección de pruebas
+    match /_test/{testId} {
+      allow read, write: if true;
+    }
+  }
+}

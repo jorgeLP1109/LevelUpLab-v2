@@ -1,0 +1,136 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+  
+    // =====================================================================
+    // FUNCIONES DE AYUDA REUTILIZABLES
+    // =====================================================================
+
+    // Devuelve true si el usuario que hace la petición está autenticado.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Devuelve true si el usuario autenticado es el dueño del perfil que se está accediendo.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Devuelve true si el usuario autenticado tiene el rol de 'admin' o 'coach'.
+    // CORREGIDO: Maneja el caso donde el documento del usuario no existe aún
+    function isStaff() {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'coach'];
+    }
+
+    // Nueva función que permite operaciones básicas para usuarios autenticados
+    function isAuthenticatedUser() {
+      return isSignedIn();
+    }
+
+    // =====================================================================
+    // REGLAS PARA COLECCIONES PRINCIPALES
+    // =====================================================================
+
+    // --- REGLA PARA PRUEBAS DE CONECTIVIDAD ---
+    match /test/{document=**} {
+      // Permitir acceso completo para pruebas de conectividad
+      allow read, write: if true;
+    }
+
+    // --- Clases, Entrenadores, Productos (Datos Públicos y Gestión del Staff) ---
+    match /classes/{classId} {
+      // Cualquiera puede leer la información de las clases (sin autenticación requerida).
+      allow read: if true;
+      // Solo el staff puede crear, actualizar o eliminar clases.
+      allow write: if isStaff();
+    }
+		
+    // --- PLANES DE MEMBRESÍA ---
+    match /membershipPlans/{planId} {
+      // Cualquiera puede leer los planes disponibles (sin autenticación requerida).
+      allow read: if true;
+      // Solo el staff puede crear, actualizar o eliminar planes.
+      allow write: if isStaff();
+    }
+    
+    match /coaches/{coachId} {
+      // Cualquiera puede leer la información de los entrenadores (sin autenticación requerida).
+      allow read: if true;
+      // Solo el staff puede crear, actualizar o eliminar entrenadores.
+      allow write: if isStaff();
+    }
+
+    match /products/{productId} {
+      // Cualquiera puede leer los productos de la tienda (sin autenticación requerida).
+      allow read: if true;
+      // Un cliente autenticado puede actualizar (para descontar stock al comprar).
+      allow update: if isAuthenticatedUser();
+      // Solo el staff puede crear o eliminar productos.
+      allow create, delete: if isStaff();
+    }
+    
+    // --- Pedidos de la Tienda ---
+    match /orders/{orderId} {
+      // Un cliente autenticado puede crear un nuevo pedido.
+      allow create: if isAuthenticatedUser();
+      // Un cliente puede leer sus propios pedidos. El staff puede leer TODOS los pedidos.
+      allow read: if isOwner(resource.data.userId) || isStaff();
+      // Solo el staff puede actualizar (ej. a 'completado') o eliminar pedidos.
+      allow update, delete: if isStaff();
+    }
+    
+    // --- Notificaciones ---
+    match /notifications/{notificationId} {
+        // Cualquier usuario autenticado puede leer. El staff puede escribir.
+        allow read: if isAuthenticatedUser();
+        allow write: if isStaff();
+    }
+
+    // --- Perfiles de Usuario y sus Sub-colecciones ---
+    match /users/{userId} {
+      // CORREGIDO: Permitir creación por cualquier usuario autenticado para su propio ID
+      // Esto permite el registro inicial de usuarios
+      allow create: if isAuthenticatedUser() && request.auth.uid == userId;
+      
+      // Un usuario puede leer y actualizar su PROPIO perfil. El staff puede leer CUALQUIER perfil.
+      allow read: if isOwner(userId) || isStaff();
+      allow update: if isOwner(userId) || isStaff();
+      
+      // Solo el staff puede eliminar usuarios.
+      allow delete: if isStaff();
+      
+      // -- SUB-COLECCIONES --
+
+      // Hijos, Reservas y Progreso
+      match /children/{childId} {
+        // Un usuario puede gestionar sus hijos. El staff puede leerlos.
+        allow read, write: if isOwner(userId) || isStaff();
+        
+        // Reservas de los hijos
+        match /bookings/{bookingId} {
+          allow read, write: if isOwner(userId) || isStaff();
+        }
+      }
+      
+      match /bookings/{bookingId} {
+        // Un usuario puede gestionar sus propias reservas. El staff puede leerlas.
+        allow read, write: if isOwner(userId) || isStaff();
+      }
+      
+      match /progressEntries/{entryId} {
+        // Un usuario puede gestionar su progreso. El staff puede leerlo.
+        allow read, write: if isOwner(userId) || isStaff();
+      }
+    }
+
+    // --- REGLA DE FALLBACK PARA DEBUGGING (TEMPORAL) ---
+    // Esta regla permite operaciones básicas para usuarios autenticados
+    // Puedes removerla una vez que todo esté funcionando correctamente
+    match /{document=**} {
+      allow read: if isAuthenticatedUser();
+    }
+  }
+}

@@ -1,118 +1,98 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React, { useEffect, useState } from 'react';
+import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import Router from './Router';
+import { AuthProvider } from './context/AuthContext'; // 1. Importa el proveedor
+import configureFirebase from './firebase-config';
+import { isFirebaseReady } from './utils/firebase-utils';
+import { applyAuthenticationFix } from './firebase-auth-fix';
 
-import React from 'react';
-import type {PropsWithChildren} from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
+// Este es el único archivo que necesita exportar los Stacks ahora.
+// Por favor, asegúrate de que todas las importaciones de pantallas están aquí.
+export * from './navigation/RootNavigator'; 
 
-import {
-  Colors,
-  DebugInstructions,
-  Header,
-  LearnMoreLinks,
-  ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+export default function App() {
+  const [firebaseInitialized, setFirebaseInitialized] = useState(false);
+  const [initializationError, setInitializationError] = useState(null);
 
-type SectionProps = PropsWithChildren<{
-  title: string;
-}>;
+  // Configurar Firebase al iniciar la app
+  useEffect(() => {
+    const initializeFirebase = async () => {
+      try {
+        console.log('App: Iniciando configuración de Firebase...');
+        await configureFirebase();
+        
+        // Verificar que Firebase esté listo
+        if (isFirebaseReady()) {
+          console.log('App: Firebase inicializado correctamente');
+          
+          // 🔧 APLICAR FIX DE AUTENTICACIÓN AUTOMÁTICAMENTE
+          console.log('🔧 Aplicando fix de autenticación de Firebase...');
+          try {
+            const authResult = await applyAuthenticationFix();
+            if (authResult.success) {
+              console.log('✅ Fix de autenticación aplicado exitosamente');
+            } else {
+              console.log('⚠️ Fix de autenticación falló, pero continuando:', authResult.error);
+            }
+          } catch (authError) {
+            console.log('⚠️ Error en fix de autenticación, pero continuando:', authError.message);
+          }
+          
+          setFirebaseInitialized(true);
+        } else {
+          throw new Error('Firebase no se inicializó correctamente');
+        }
+      } catch (error) {
+        console.error('App: Error inicializando Firebase:', error);
+        setInitializationError(error.message);
+        // Aún así, permitir que la app continúe
+        setFirebaseInitialized(true);
+      }
+    };
 
-function Section({children, title}: SectionProps): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
+    initializeFirebase();
+  }, []);
+
+  // Mostrar pantalla de carga mientras Firebase se inicializa
+  if (!firebaseInitialized) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#FFD700" />
+        <Text style={styles.loadingText}>Iniciando aplicación...</Text>
+        {initializationError && (
+          <Text style={styles.errorText}>Error: {initializationError}</Text>
+        )}
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.sectionContainer}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: isDarkMode ? Colors.white : Colors.black,
-          },
-        ]}>
-        {title}
-      </Text>
-      <Text
-        style={[
-          styles.sectionDescription,
-          {
-            color: isDarkMode ? Colors.light : Colors.dark,
-          },
-        ]}>
-        {children}
-      </Text>
-    </View>
-  );
-}
-
-function App(): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  const backgroundStyle = {
-    backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
-  };
-
-  return (
-    <SafeAreaView style={backgroundStyle}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundStyle.backgroundColor}
-      />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        style={backgroundStyle}>
-        <Header />
-        <View
-          style={{
-            backgroundColor: isDarkMode ? Colors.black : Colors.white,
-          }}>
-          <Section title="Step One">
-            Edit <Text style={styles.highlight}>App.tsx</Text> to change this
-            screen and then come back to see your edits.
-          </Section>
-          <Section title="See Your Changes">
-            <ReloadInstructions />
-          </Section>
-          <Section title="Debug">
-            <DebugInstructions />
-          </Section>
-          <Section title="Learn More">
-            Read the docs to discover what to do next:
-          </Section>
-          <LearnMoreLinks />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    // 2. Envuelve toda la aplicación con el AuthProvider
+    <AuthProvider>
+      <NavigationContainer>
+        <Router />
+      </NavigationContainer>
+    </AuthProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    marginTop: 32,
-    paddingHorizontal: 24,
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#0A2540',
   },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: '600',
+  loadingText: {
+    color: 'white',
+    fontSize: 16,
+    marginTop: 20,
   },
-  sectionDescription: {
-    marginTop: 8,
-    fontSize: 18,
-    fontWeight: '400',
-  },
-  highlight: {
-    fontWeight: '700',
+  errorText: {
+    color: '#FFD700',
+    fontSize: 14,
+    marginTop: 10,
+    textAlign: 'center',
   },
 });
-
-export default App;

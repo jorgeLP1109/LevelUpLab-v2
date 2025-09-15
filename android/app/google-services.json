@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "285900401448",
+    "project_id": "leveluplab-9f62e",
+    "storage_bucket": "leveluplab-9f62e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:285900401448:android:285267cccd700c09b23e1d",
+        "android_client_info": {
+          "package_name": "com.leveluplab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATyESd1WHrOEk-FgKutZ9Wj0HKqp2LCu0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
